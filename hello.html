@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Decisions</title>
+</head>
+<body>
+  <div id="game_container">
+    <h1>Make your decision</h1>
+    <p>
+      You are in a room with 3 ways to escape: wait 3 hours, pick the lock, or
+      break the window. On the wall you see written in small letters: "freedom is key".<br> What do you choose?<br />
+      <select id="choice">
+        <option value="wait">Wait for 3 hours</option>
+        <option value="lock">Pick the lock</option>
+        <option value="window">Break the window</option>
+      </select>
+      <button id="choose">Send</button>
+    </p>
+
+    <div id="result"></div>
+    <p>Endings Achieved: <span id="endings_count">0</span> / 45</p>
+  </div>
+
+  <script>
+    const totalEndings = 45;
+    const resultContainer = document.getElementById("result");
+    const initialChoices = document.getElementById("choose");
+    const endingsCount = document.getElementById("endings_count");
+
+    // === Load progress from localStorage ===
+    let achievedEndings = new Set(JSON.parse(localStorage.getItem("achievedEndings")) || []);
+
+    function saveProgress() {
+      localStorage.setItem("achievedEndings", JSON.stringify([...achievedEndings]));
+    }
+
+    function updateEndingsCount() {
+      endingsCount.textContent = achievedEndings.size;
+      checkAllEndingsAchieved();
+    }
+
+    function addEnding(endingId, endingText) {
+      if (!achievedEndings.has(endingId)) {
+        achievedEndings.add(endingId);
+        saveProgress();
+        updateEndingsCount();
+      }
+      if (endingText) {
+        const p = document.createElement("p");
+        p.innerHTML = endingText;
+        resultContainer.appendChild(p);
+      }
+
+      // Remove old restart button if it exists
+      const oldBtn = document.getElementById("restart_button");
+      if (oldBtn) oldBtn.remove();
+
+      // Add "Back to Start" button
+      const restartBtn = document.createElement("button");
+      restartBtn.id = "restart_button";
+      restartBtn.textContent = "Back to Start";
+      restartBtn.addEventListener("click", function() {
+        resultContainer.innerHTML = ""; // Clear scenarios but keep endings count
+      });
+      resultContainer.appendChild(restartBtn);
+    }
+
+    function createChoice(id, options, buttonText, clickHandler) {
+      const container = document.createElement("div");
+      container.innerHTML = `<select id="${id}"></select> <button id="${id}_send">${buttonText}</button>`;
+      resultContainer.appendChild(container);
+
+      const select = container.querySelector(`#${id}`);
+      options.forEach(option => {
+        const opt = document.createElement("option");
+        opt.value = option.value;
+        opt.textContent = option.text;
+        select.appendChild(opt);
+      });
+
+      container.querySelector(`#${id}_send`).addEventListener("click", clickHandler, { once: true });
+    }
+
+    function checkAllEndingsAchieved() {
+      if (achievedEndings.size === totalEndings && !document.getElementById("congrats")) {
+        const congratsDiv = document.createElement("div");
+        congratsDiv.id = "congrats";
+        congratsDiv.innerHTML = `
+          <h2>Congratulations! You've found all ${totalEndings} endings!</h2>
+          <p>You have successfully navigated every path and reached every possible conclusion. Thank you for playing!</p>
+          <button id="reset_button">Reset Game</button>
+        `;
+        resultContainer.appendChild(congratsDiv);
+
+        document.getElementById("reset_button").addEventListener("click", function() {
+          localStorage.removeItem("achievedEndings");
+          location.reload();
+        });
+      }
+    }
+
+    // === GAME STORY LOGIC ===
+    initialChoices.addEventListener("click", function() {
+      const selectedValue = document.getElementById("choice").value;
+
+      // ===== WAIT PATH =====
+      if (selectedValue === "wait") {
+        const p = document.createElement("p");
+        p.textContent = "You decide to wait. As hours pass, you start to feel sleepy. Do you stay awake or fall asleep?";
+        resultContainer.appendChild(p);
+
+        createChoice("wait_choice", [
+          { value: "awake", text: "Stay awake" },
+          { value: "sleep", text: "Fall asleep" }
+        ], "Send", function() {
+          const waitChoice = document.getElementById("wait_choice").value;
+          if (waitChoice === "awake") {
+            const p2 = document.createElement("p");
+            p2.textContent = "You wait it out. Three hours pass, but the door remains locked. It was a fake door. What do you do?";
+            resultContainer.appendChild(p2);
+
+            createChoice("fake_door", [
+              { value: "hologram", text: "Touch the door" },
+              { value: "search_room", text: "Search the room" },
+              { value: "inspect_wall", text: "Inspect the wall carefully" },
+              { value: "tap_floor", text: "Tap the floor for hollow spots" },
+              { value: "inspect_ceiling", text: "Inspect the ceiling for clues" }
+            ], "Send", function() {
+              const fakeDoorChoice = document.getElementById("fake_door").value;
+              switch(fakeDoorChoice) {
+                case "hologram": addEnding("hologram_ending", "You touch the door and your hand passes through. It was a hologram. You are stuck! (Ending 16)"); break;
+                case "search_room": addEnding("search_room_ending", "You find a button under the floorboard, open a tunnel, and escape! (Ending 17)"); break;
+                case "inspect_wall": addEnding("inspect_wall_ending", "A hidden panel opens a passage. You slip through to freedom! (Ending 21)"); break;
+                case "tap_floor": addEnding("tap_floor_ending", "Tapping the floor reveals a tunnel to outside! (Ending 22)"); break;
+                case "inspect_ceiling": addEnding("inspect_ceiling_ending", "You find a loose vent, crawl through, and reach freedom! (Ending 23)"); break;
+              }
+            });
+          } else if (waitChoice === "sleep") {
+            const p2 = document.createElement("p");
+            p2.textContent = "You dream of a secret passage behind a painting. Do you wake up and check or keep sleeping?";
+            resultContainer.appendChild(p2);
+
+            createChoice("dream_choice", [
+              { value: "wake_up", text: "Wake up and check" },
+              { value: "keep_sleeping", text: "Keep sleeping" }
+            ], "Send", function() {
+              const dreamChoice = document.getElementById("dream_choice").value;
+              if (dreamChoice === "wake_up") addEnding("dream_escape", "You wake and crawl through the painting to freedom! (Ending 18)");
+              else addEnding("sleep_ending", "You keep sleeping. Guards find you later and you are moved to a deeper cell. (Ending 10)");
+            });
+          }
+        });
+      }
+
+      // ===== LOCK PATH =====
+      else if (selectedValue === "lock") {
+        const p = document.createElement("p");
+        p.textContent = "You try to pick the lock. It's hard. Suddenly, there's a knock. Do you open or ignore?";
+        resultContainer.appendChild(p);
+
+        createChoice("door_choice", [
+          { value: "open", text: "Open the door" },
+          { value: "ignore", text: "Ignore it" }
+        ], "Send", function() {
+          const doorChoice = document.getElementById("door_choice").value;
+          if (doorChoice === "open") {
+            const p2 = document.createElement("p");
+            p2.textContent = "Someone hands you food with cutlery. What do you do?";
+            resultContainer.appendChild(p2);
+
+            createChoice("food_choice", [
+              { value: "punch", text: "Punch him" },
+              { value: "take_food", text: "Take the food" },
+              { value: "eat_food", text: "Eat immediately" },
+              { value: "trick", text: "Pretend to faint" }
+            ], "Send", function() {
+              const foodChoice = document.getElementById("food_choice").value;
+              if(foodChoice === "punch") addEnding("punch_ending", "You punch the guard. Tackled and locked! (Ending 4)");
+              else if(foodChoice === "take_food") {
+                const p3 = document.createElement("p");
+                p3.textContent = "You have the food. Do you inspect cutlery or use it to escape?";
+                resultContainer.appendChild(p3);
+
+                createChoice("cutlery_choice", [
+                  { value: "break_window", text: "Break window with it" },
+                  { value: "inspect_cutlery", text: "Inspect cutlery" },
+                  { value: "hide_food", text: "Hide food" },
+                  { value: "throw_food", text: "Throw food at guard" }
+                ], "Send", function() {
+                  const cutleryChoice = document.getElementById("cutlery_choice").value;
+                  switch(cutleryChoice) {
+                    case "break_window": addEnding("take_food_ending", "Break window and escape! (Ending 2)"); break;
+                    case "inspect_cutlery": addEnding("inspect_cutlery_ending", "Find key in cutlery, unlock secret door! (Ending 19)"); break;
+                    case "hide_food": addEnding("hide_food_ending", "Use hidden food to distract guards and escape! (Ending 24)"); break;
+                    case "throw_food": addEnding("throw_food_ending", "Throw food, guard slips, you escape! (Ending 25)"); break;
+                  }
+                });
+              }
+              else if(foodChoice === "eat_food") addEnding("drugged_food", "You eat drugged food. Faint and wake chained. (Ending 11)");
+              else if(foodChoice === "trick") {
+                const p3 = document.createElement("p");
+                p3.textContent = "You pretend to faint. What next?";
+                resultContainer.appendChild(p3);
+
+                createChoice("trick_choice", [
+                  { value: "grab_keys", text: "Grab keys" },
+                  { value: "moan_loudly", text: "Moan loudly" },
+                  { value: "pretend_death", text: "Pretend dead" }
+                ], "Send", function() {
+                  const trickChoice = document.getElementById("trick_choice").value;
+                  if(trickChoice === "grab_keys") addEnding("trick_guard", "Grab keys and escape! (Ending 12)");
+                  else if(trickChoice === "moan_loudly") addEnding("get_caught_trick", "Guard suspicious, call backup. (Ending 20)");
+                  else addEnding("pretend_death", "Guard panics, you sneak past window! (Ending 26)");
+                });
+              }
+            });
+          } else addEnding("lock_ignore_ending", "Ignore knock, stuck. (Ending 3)");
+        });
+      }
+
+      // ===== WINDOW PATH =====
+      else if (selectedValue === "window") {
+        const p = document.createElement("p");
+        p.textContent = "You try to break the window. Hard. Floor peeling? What do you do?";
+        resultContainer.appendChild(p);
+
+        createChoice("floor_choice", [
+          { value: "dig_hole", text: "Dig the floor" },
+          { value: "continue_window", text: "Keep trying window" },
+          { value: "look_ceiling", text: "Look at ceiling" },
+          { value: "inspect_walls", text: "Inspect walls" },
+          { value: "kick_wall", text: "Kick the wall" }
+        ], "Send", function() {
+          const floorChoice = document.getElementById("floor_choice").value;
+          if(floorChoice === "dig_hole") {
+            const p2 = document.createElement("p");
+            p2.textContent = "Tunnel leads to fork: left or right?";
+            resultContainer.appendChild(p2);
+
+            createChoice("tunnel_choice", [
+              { value: "left", text: "Go left" },
+              { value: "right", text: "Go right" }
+            ], "Send", function() {
+              const tunnelChoice = document.getElementById("tunnel_choice").value;
+              if(tunnelChoice === "left") {
+                const p3 = document.createElement("p");
+                p3.innerHTML = "You find a pinpad with riddle:<br>'I start with 5 and end with 1,<br> I tick away till time is done.' Enter code:<br><input type='text' id='pinpad_input'><button id='pinpad_send'>Enter</button><br><button id='ignore_pin'>Ignore riddle</button>";
+                resultContainer.appendChild(p3);
+
+                document.getElementById("pinpad_send").addEventListener("click", function() {
+                  const pinpadInput = document.getElementById("pinpad_input").value;
+                  if(pinpadInput==="54321") addEnding("pinpad_ending","Correct code! Door opens, escape! (Ending 5)");
+                  else if(pinpadInput.toLowerCase()==="freedom") addEnding("secret_ending","Word override! True secret escape! (Ending 15)");
+                  else addEnding("wrong_pin_ending","Wrong code! Alarm, trapped! (Ending 6)");
+                });
+
+                document.getElementById("ignore_pin").addEventListener("click", function() {
+                  addEnding("ignore_pin_ending","Ignore riddle, dead end. (Ending 13)");
+                });
+              }
+              else if(tunnelChoice==="right") {
+                const p3 = document.createElement("p");
+                p3.textContent = "You see a Rubik's cube on pedestal. What do you do?";
+                resultContainer.appendChild(p3);
+
+                createChoice("cube_choice", [
+                  { value: "solve", text: "Solve it" },
+                  { value: "smash", text: "Smash it" },
+                  { value: "throw", text: "Throw it" },
+                  { value: "ignore", text: "Ignore and look" },
+                  { value: "inspect_pedestal", text: "Inspect pedestal" }
+                ], "Send", function() {
+                  const cubeChoice = document.getElementById("cube_choice").value;
+                  switch(cubeChoice) {
+                    case "solve": addEnding("solve_cube_ending","Solve cube, passage opens, escape! (Ending 7)"); break;
+                    case "smash": addEnding("smash_cube_ending","Smash cube, trap triggers. Stuck forever. (Ending 8)"); break;
+                    case "throw": addEnding("throw_cube","Throw cube, portal opens, escape! (Ending 14)"); break;
+                    case "ignore": addEnding("ignore_cube","Ignore cube, find loose brick, tunnel to freedom! (Ending 20)"); break;
+                    case "inspect_pedestal": addEnding("inspect_pedestal","Inspect pedestal, secret button opens door, escape! (Ending 27)"); break;
+                  }
+                });
+              }
+            });
+          } else addEnding("continue_window_ending","Fail window, stuck. (Ending 9)");
+        });
+      }
+
+    });
+
+    // === Initialize endings count on page load ===
+    updateEndingsCount();
+  </script>
+</body>
+</html>
